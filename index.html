@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#070b1b">
+<title>Neon Escape</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070b1b;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none}
+#wrap{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 20%,#17224b 0%,#070b1b 65%)}
+canvas{display:block;width:100%;height:100%;max-width:900px;max-height:600px;object-fit:contain}
+#hud{position:absolute;top: max(14px,env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:space-between;padding:0 20px;pointer-events:none;font-weight:800;text-shadow:0 0 12px #00eaff;letter-spacing:1px}
+#hud span{font-size:clamp(16px,3vw,24px)}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,6,18,.35)}
+.panel{width:min(92%,420px);text-align:center;padding:30px 24px;border:1px solid #3cf2ff66;border-radius:24px;background:linear-gradient(145deg,#101a38ee,#080d20f2);box-shadow:0 0 35px #00d9ff22;backdrop-filter:blur(8px)}
+h1{margin:0 0 8px;font-size:clamp(32px,8vw,52px);line-height:1;color:#fff;text-shadow:0 0 18px #00eaff;letter-spacing:2px}.sub{color:#a9bddf;margin:12px 0 22px;line-height:1.5}
+button{border:0;border-radius:14px;padding:15px 28px;background:linear-gradient(90deg,#00d9ff,#7b5cff);color:#061024;font-size:18px;font-weight:900;cursor:pointer;box-shadow:0 0 22px #00d9ff55;min-width:180px}button:active{transform:scale(.97)}.hint{font-size:12px;color:#7891b9;margin-top:16px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="game" width="900" height="600" aria-label="Neon Escape game"></canvas>
+<div id="hud"><span>NEON ESCAPE</span><span>SCORE <b id="score">0</b>　◆ <b id="coins">0</b></span></div>
+<div id="overlay"><div class="panel"><h1 id="title">NEON<br>ESCAPE</h1><p class="sub" id="message">Dodge the red blocks. Collect glowing coins.<br>How far can you escape?</p><button id="start">START RUN</button><div class="hint">TAP / SPACE / ↑ TO JUMP</div></div></div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const overlay=document.getElementById('overlay'),title=document.getElementById('title'),message=document.getElementById('message'),startBtn=document.getElementById('start'),scoreEl=document.getElementById('score'),coinsEl=document.getElementById('coins');
+const W=900,H=600,floor=490;let running=false,dead=false,score=0,coins=0,speed=5.3,frames=0,last=0,obstacles=[],gems=[],particles=[],stars=[];
+let player={x:145,y:floor-48,w:38,h:48,vy:0,onGround:true};
+for(let i=0;i<80;i++)stars.push({x:Math.random()*W,y:Math.random()*floor,r:Math.random()*1.8,a:.2+Math.random()*.7});
+function reset(){score=0;coins=0;speed=5.3;frames=0;obstacles=[];gems=[];particles=[];player.y=floor-player.h;player.vy=0;player.onGround=true;scoreEl.textContent='0';coinsEl.textContent='0';}
+function jump(){if(!running){begin();return}if(player.onGround){player.vy=-15.4;player.onGround=false;burst(player.x+player.w/2,player.y+player.h,'#00eaff',7)}}
+function begin(){reset();running=true;dead=false;overlay.classList.add('hidden');last=performance.now();requestAnimationFrame(loop)}
+function end(){running=false;dead=true;title.innerHTML='GAME<br>OVER';message.innerHTML=`You scored <b>${Math.floor(score)}</b> and collected <b>${coins}</b> coins.<br>Try again and beat your record!`;startBtn.textContent='PLAY AGAIN';overlay.classList.remove('hidden')}
+function burst(x,y,color,n){for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*6,vy:(Math.random()-.6)*6,life:25+Math.random()*20,color})}
+function rect(x,y,w,h,color,glow=0){ctx.save();ctx.shadowBlur=glow;ctx.shadowColor=color;ctx.fillStyle=color;ctx.fillRect(x,y,w,h);ctx.restore()}
+function draw(){ctx.clearRect(0,0,W,H);let grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#0c1532');grad.addColorStop(1,'#070b18');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+for(const s of stars){ctx.globalAlpha=s.a;ctx.fillStyle='#a8eaff';ctx.fillRect(s.x,s.y,s.r,s.r)}ctx.globalAlpha=1;
+// distant skyline
+for(let i=0;i<18;i++){let x=i*58-(frames*speed*.12%58),bh=50+(i*37%100);ctx.fillStyle='#101b39';ctx.fillRect(x,floor-bh,42,bh);for(let yy=floor-bh+10;yy<floor-8;yy+=15)for(let xx=x+7;xx<x+35;xx+=12){ctx.fillStyle='#1b4a75';ctx.fillRect(xx,yy,4,5)}}
+ctx.fillStyle='#0b1330';ctx.fillRect(0,floor,W,H-floor);rect(0,floor,W,3,'#00eaff',15);for(let x=-(frames*speed%60);x<W;x+=60)rect(x,floor+28,30,2,'#173a63');
+// player glow and body
+ctx.save();ctx.shadowBlur=22;ctx.shadowColor='#00eaff';ctx.fillStyle='#00eaff';ctx.beginPath();ctx.roundRect(player.x,player.y,player.w,player.h,10);ctx.fill();ctx.restore();ctx.fillStyle='#10203b';ctx.beginPath();ctx.roundRect(player.x+6,player.y+6,player.w-12,player.h-12,6);ctx.fill();rect(player.x+23,player.y+13,8,5,'#fff',8);
+for(const o of obstacles){ctx.save();ctx.shadowBlur=18;ctx.shadowColor='#ff315e';ctx.fillStyle='#ff315e';ctx.beginPath();ctx.roundRect(o.x,o.y,o.w,o.h,7);ctx.fill();ctx.restore();rect(o.x+6,o.y+7,5,o.h-14,'#ff9aae')}
+for(const g of gems){ctx.save();ctx.translate(g.x,g.y);ctx.rotate(frames*.06);ctx.shadowBlur=20;ctx.shadowColor='#ffe66d';ctx.fillStyle='#ffe66d';ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(10,0);ctx.lineTo(0,12);ctx.lineTo(-10,0);ctx.closePath();ctx.fill();ctx.restore()}
+for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/45);rect(p.x,p.y,3,3,p.color);ctx.globalAlpha=1}
+}
+function loop(now){if(!running)return;let dt=Math.min((now-last)/16.67,2);last=now;frames+=dt;score+=dt*speed*.075;speed=Math.min(10.5,5.3+score/450);scoreEl.textContent=Math.floor(score);if(Math.random()<.018*dt)obstacles.push({x:W+20,w:28+Math.random()*20,h:35+Math.random()*30,y:floor-(35+Math.random()*30)});if(Math.random()<.025*dt)gems.push({x:W+20,y:floor-90-Math.random()*100});
+player.vy+=.78*dt;player.y+=player.vy*dt;if(player.y+player.h>=floor){player.y=floor-player.h;player.vy=0;player.onGround=true}
+for(const o of obstacles)o.x-=speed*dt;obstacles=obstacles.filter(o=>o.x+o.w>-10);for(const g of gems)g.x-=speed*dt;gems=gems.filter(g=>g.x>-20);
+for(const o of obstacles){if(player.x+player.w-7>o.x&&player.x+7<o.x+o.w&&player.y+player.h-5>o.y+5){burst(player.x+20,player.y+20,'#ff315e',25);draw();end();return}}
+for(const g of gems){if(!g.taken&&Math.hypot(player.x+20-g.x,player.y+22-g.y)<30){g.taken=true;coins++;coinsEl.textContent=coins;score+=25;burst(g.x,g.y,'#ffe66d',12)}}gems=gems.filter(g=>!g.taken);
+for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.12*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);draw();requestAnimationFrame(loop)}
+startBtn.addEventListener('click',begin);canvas.addEventListener('pointerdown',e=>{e.preventDefault();jump()});window.addEventListener('keydown',e=>{if(['Space','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();jump()}if(e.code==='Enter'&&!running)begin()});
+// initial player and title screen preview
+reset();draw();
+})();
+</script>
+</body>
+</html>
